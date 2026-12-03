@@ -6,7 +6,7 @@
 
 ### ⚡ Yerel Ağda Işık Hızında, Güvenli ve Çapraz Platform Dosya & Klasör Paylaşımı
 
-[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.0.0-0984e3?style=for-the-badge&logo=github)](https://github.com)
+[![Sürüm](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.0.0-0984e3?style=for-the-badge&logo=github)](https://github.com/XEYBEIR/dosya_sistemi/releases)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![PyQt6](https://img.shields.io/badge/Aray%C3%BCz-PyQt6-41CD52?style=for-the-badge&logo=qt&logoColor=white)](https://www.riverbankcomputing.com/software/pyqt/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Pardus-00cec9?style=for-the-badge)](https://www.pardus.org.tr/)
@@ -22,7 +22,9 @@
 ## 🗂️ Klasör Mimarisi
 
 ```text
-📦 v2.0.0 - Ağ Dosya Sistemi
+📦 dosya_sistemi
+ ┣ 📂 .github/workflows/        🤖 Windows & Linux otomatik release iş akışı
+ ┃  ┗ 📜 release.yml
  ┣ 📂 windows/                  🪟 Windows kaynak kodları, logo & Inno Setup derleyicisi
  ┃  ┣ 📜 main_gui.py            🎨 Ana arayüz & GitHub güncelleme sistemi
  ┃  ┣ 📜 network_manager.py     ⚡ Ağ keşif, toplu aktarım, zip & resume motoru
@@ -37,12 +39,8 @@
  ┃  ┣ 📜 requirements.txt       📋 Python bağımlılıkları
  ┃  ┗ 🚀 kur_ve_derle.sh        🛠️ Kütüphane kur + derle + .deb paketle + yükle
  ┃
- ┣ 📂 githup/                   🐙 GitHub Releases & Otomatik Derleme Altyapısı
- ┃  ┣ 📂 .github/workflows/     🤖 Windows & Linux otomatik release iş akışı
- ┃  ┣ 📜 version.json           🏷️ Sürüm bilgisi şablonu
- ┃  ┗ 📖 GITHUB_REHBERI.md      📘 Yayınlama & güncelleme rehberi
- ┃
- ┗ 📖 README.md                 ✨ Şu an okuduğunuz renkli dokümantasyon
+ ┣ 📜 LICENSE                   📄 MIT Lisansı
+ ┗ 📖 README.md                 ✨ Proje dokümantasyonu
 ```
 
 ---
