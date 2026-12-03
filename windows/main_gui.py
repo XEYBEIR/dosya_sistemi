@@ -72,6 +72,23 @@ def check_github_update(repo):
             "error": None
         }
     except urllib.error.HTTPError as e:
+        if e.code == 404:
+            try:
+                repo_req = urllib.request.Request(
+                    f"https://api.github.com/repos/{repo}",
+                    headers={"User-Agent": "AgDosyaSistemi-Updater", "Accept": "application/vnd.github+json"}
+                )
+                with urllib.request.urlopen(repo_req, timeout=6):
+                    return {
+                        "has_update": False,
+                        "latest_version": APP_VERSION,
+                        "url": "",
+                        "error": None,
+                        "note": "Henüz yayınlanmış bir sürüm (Release) yok."
+                    }
+            except Exception:
+                pass
+            return {"has_update": False, "latest_version": APP_VERSION, "url": "", "error": "Repo veya sürüm bulunamadı (404)"}
         return {"has_update": False, "latest_version": APP_VERSION, "url": "", "error": f"HTTP {e.code}"}
     except Exception as e:
         return {"has_update": False, "latest_version": APP_VERSION, "url": "", "error": str(e)}
@@ -120,6 +137,8 @@ def load_config():
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
                 default_config.update(cfg)
+                if default_config.get("github_repo") == "besir/AgDosyaSistemi":
+                    default_config["github_repo"] = DEFAULT_GITHUB_REPO
         except Exception:
             pass
     else:
@@ -647,6 +666,9 @@ class SettingsDialog(QDialog):
             self.upd_status_lbl.setText(f"🚀 Yeni sürüm mevcut: {APP_VERSION} → {latest}")
             self.upd_status_lbl.setStyleSheet("color: #00b894; font-weight: bold; font-size: 12px;")
             self.upd_download_btn.show()
+        elif res.get("note"):
+            self.upd_status_lbl.setText(f"ℹ️ {res['note']} ({APP_VERSION})")
+            self.upd_status_lbl.setStyleSheet("color: #64748b; font-size: 12px;")
         else:
             self.upd_status_lbl.setText(f"✅ Güncel sürümü kullanıyorsunuz ({APP_VERSION}).")
             self.upd_status_lbl.setStyleSheet("color: #00b894; font-size: 12px;")
