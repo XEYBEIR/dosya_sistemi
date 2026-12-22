@@ -2,7 +2,7 @@
 set -e
 
 echo "=================================================="
-echo "  AG DOSYA SISTEMI v2.0.0 - LINUX & PARDUS KURULUM"
+echo "  AG DOSYA SISTEMI v2.0.1 - LINUX & PARDUS KURULUM"
 echo "=================================================="
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -92,7 +92,7 @@ EOF
     ARCH=$(dpkg --print-architecture 2>/dev/null || echo "amd64")
     cat > "$PKG_DIR/DEBIAN/control" << EOF
 Package: agdosyasistemi
-Version: 2.0.0
+Version: 2.0.1
 Section: net
 Priority: optional
 Architecture: $ARCH
@@ -100,10 +100,10 @@ Maintainer: Ag Dosya Sistemi
 Description: Yerel agdaki bilgisayarlar arasinda hizli dosya ve klasor paylasimi.
 EOF
 
-    dpkg-deb --build "$PKG_DIR" "agdosyasistemi_2.0.0_${ARCH}.deb"
+    dpkg-deb --build "$PKG_DIR" "agdosyasistemi_2.0.1_${ARCH}.deb"
 
     echo "[5/5] .deb paketi sisteme kuruluyor..."
-    $SUDO dpkg -i "agdosyasistemi_2.0.0_${ARCH}.deb" || $SUDO apt-get install -f -y
+    $SUDO dpkg -i "agdosyasistemi_2.0.1_${ARCH}.deb" || $SUDO apt-get install -f -y
 else
     echo "[5/5] dpkg-deb bulunamadi, dogrudan sisteme kopyalaniyor..."
     $SUDO cp "dist/agdosyasistemi" /usr/local/bin/agdosyasistemi

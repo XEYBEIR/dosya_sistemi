@@ -17,13 +17,14 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QListWidget, QFileDialog, QProgressBar,
     QMessageBox, QFrame, QListWidgetItem, QScrollArea,
-    QSizePolicy, QDialog, QLineEdit, QCheckBox, QMenu
+    QSizePolicy, QDialog, QLineEdit, QCheckBox, QMenu,
+    QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QThread, pyqtSlot, QSize, QTimer
 from PyQt6.QtGui import QIcon, QFont, QColor, QDragEnterEvent, QDropEvent, QPixmap, QPainter
 from network_manager import NetworkManager, get_unique_path
 
-APP_VERSION = "v2.0.0"
+APP_VERSION = "v2.0.1"
 DEFAULT_GITHUB_REPO = "XEYBEIR/dosya_sistemi"
 UPDATE_SNOOZE_SECONDS = 3 * 24 * 60 * 60  # 3 gün
 APP_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -118,7 +119,7 @@ def load_history():
 def save_history(history):
     try:
         with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-            json.dump(history[-100:], f, indent=2, ensure_ascii=False)
+            json.dump(history[-150:], f, indent=2, ensure_ascii=False)
     except Exception:
         pass
 
@@ -158,59 +159,199 @@ class HistoryDialog(QDialog):
     def __init__(self, history, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Transfer Geçmişi")
-        self.setMinimumSize(550, 400)
+        self.setMinimumSize(740, 440)
         self.setStyleSheet("""
             QDialog { background-color: #ffffff; }
-            QListWidget { background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; }
-            QListWidget::item {
-                color: #2d3436; background: #ffffff; border-radius: 8px;
-                margin: 4px; padding: 10px; border: 1px solid #dfe6e9;
+            QLabel#HistoryTitle {
+                color: #1e272e; font-size: 15px; font-weight: bold;
+            }
+            QLabel#HistorySubtitle {
+                color: #636e72; font-size: 12px;
+            }
+            QTableWidget {
+                background-color: #ffffff;
+                border: 1px solid #dfe6e9;
+                border-radius: 8px;
+                gridline-color: transparent;
+                color: #2d3436;
+                font-size: 13px;
+                outline: 0;
+            }
+            QTableWidget::item {
+                padding: 8px 10px;
+                border-bottom: 1px solid #f1f2f6;
+            }
+            QTableWidget::item:selected {
+                background-color: #eef6fd;
+                color: #1e272e;
+            }
+            QHeaderView::section {
+                background-color: #f8f9fa;
+                color: #636e72;
+                font-weight: bold;
+                font-size: 12px;
+                padding: 8px 10px;
+                border: none;
+                border-bottom: 1px solid #dfe6e9;
+            }
+            QScrollBar:vertical {
+                background: transparent;
+                width: 10px;
+                margin: 4px 2px 4px 0px;
+                border: none;
+            }
+            QScrollBar::handle:vertical {
+                background: #cbd5e1;
+                min-height: 28px;
+                border-radius: 4px;
+            }
+            QScrollBar::handle:vertical:hover { background: #94a3b8; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+                height: 0px;
+                background: none;
+                border: none;
+            }
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+                background: transparent;
+                border: none;
             }
             QPushButton {
                 background-color: #0984e3; color: white; border-radius: 8px;
-                padding: 10px 24px; font-weight: bold;
+                padding: 9px 22px; font-weight: bold; border: none;
             }
             QPushButton:hover { background-color: #0773c5; }
+            QPushButton#ClearBtn {
+                background-color: #ff7675; color: white;
+            }
+            QPushButton#ClearBtn:hover { background-color: #e66767; }
+            QPushButton#ClearBtn:disabled {
+                background-color: #dfe6e9; color: #95a5a6;
+            }
         """)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("<b>📜 Son 100 Transfer</b>"))
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
 
-        self.list_widget = QListWidget()
-        for entry in reversed(history):
-            icon = "📤" if entry.get("is_sender") else "📥"
-            time_str = entry.get("time", "")
+        header_layout = QHBoxLayout()
+        title_lbl = QLabel("Son 150 Transfer")
+        title_lbl.setObjectName("HistoryTitle")
+        header_layout.addWidget(title_lbl)
+        header_layout.addStretch()
+        entries = list(reversed(history[-150:]))
+        self.count_lbl = QLabel(f"{len(entries)} kayıt")
+        self.count_lbl.setObjectName("HistorySubtitle")
+        header_layout.addWidget(self.count_lbl)
+        layout.addLayout(header_layout)
+
+        self.table = QTableWidget()
+        self.table.setColumnCount(6)
+        self.table.setHorizontalHeaderLabels(["Dosya Adı", "Yön", "Cihaz", "Boyut", "Durum", "Tarih"])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideRight)
+
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
+        self.table.setColumnWidth(1, 74)
+        self.table.setColumnWidth(2, 130)
+        self.table.setColumnWidth(3, 82)
+        self.table.setColumnWidth(4, 102)
+        self.table.setColumnWidth(5, 128)
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+
+        status_map = {
+            "completed": ("Tamamlandı", "#00875a"),
+            "cancelled": ("İptal Edildi", "#d97706"),
+            "rejected": ("Reddedildi", "#d63031"),
+            "error": ("Hata", "#d63031"),
+            "skipped": ("Atlandı", "#636e72"),
+        }
+
+        self.table.setRowCount(len(entries))
+        for row, entry in enumerate(entries):
+            self.table.setRowHeight(row, 40)
             name = entry.get("file_name", "")
+            direction = "Giden" if entry.get("is_sender") else "Gelen"
             target = entry.get("target_name", "")
-            size_mb = entry.get("size", 0) / (1024 * 1024)
-            status = entry.get("status", "")
-            status_icons = {"completed": "✅", "cancelled": "⚠️", "rejected": "❌", "error": "❌", "skipped": "⏭️"}
-            si = status_icons.get(status, "")
-            text = f"{icon} {name}  |  {target}  |  {size_mb:.1f} MB  {si}  |  {time_str}"
-            item = QListWidgetItem(text)
-            self.list_widget.addItem(item)
+            size_text = self._format_size(entry.get("size", 0))
+            status_key = entry.get("status", "")
+            status_text, status_color = status_map.get(status_key, (status_key or "-", "#636e72"))
+            time_str = entry.get("time", "")
 
-        layout.addWidget(self.list_widget)
+            name_item = QTableWidgetItem(name)
+            name_item.setToolTip(name)
+            self.table.setItem(row, 0, name_item)
+
+            dir_item = QTableWidgetItem(direction)
+            dir_item.setForeground(QColor("#0984e3" if entry.get("is_sender") else "#00875a"))
+            self.table.setItem(row, 1, dir_item)
+
+            target_item = QTableWidgetItem(target)
+            target_item.setToolTip(target)
+            self.table.setItem(row, 2, target_item)
+
+            size_item = QTableWidgetItem(size_text)
+            size_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.table.setItem(row, 3, size_item)
+
+            status_item = QTableWidgetItem(status_text)
+            status_item.setForeground(QColor(status_color))
+            status_font = QFont()
+            status_font.setBold(True)
+            status_item.setFont(status_font)
+            self.table.setItem(row, 4, status_item)
+
+            time_item = QTableWidgetItem(time_str)
+            time_item.setForeground(QColor("#636e72"))
+            self.table.setItem(row, 5, time_item)
+
+        layout.addWidget(self.table)
 
         btn_layout = QHBoxLayout()
         self.clear_btn = QPushButton("Geçmişi Temizle")
-        self.clear_btn.setStyleSheet("background-color: #ff7675;")
+        self.clear_btn.setObjectName("ClearBtn")
+        self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clear_btn.setEnabled(bool(entries))
         self.clear_btn.clicked.connect(self.clear_history)
         btn_layout.addWidget(self.clear_btn)
         btn_layout.addStretch()
         close_btn = QPushButton("Kapat")
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         close_btn.clicked.connect(self.accept)
         btn_layout.addWidget(close_btn)
         layout.addLayout(btn_layout)
 
         self.history_cleared = False
 
+    @staticmethod
+    def _format_size(size_bytes):
+        if size_bytes < 1024:
+            return f"{size_bytes} B"
+        if size_bytes < 1024 * 1024:
+            return f"{size_bytes / 1024:.1f} KB"
+        if size_bytes < 1024 * 1024 * 1024:
+            return f"{size_bytes / (1024 * 1024):.1f} MB"
+        return f"{size_bytes / (1024 * 1024 * 1024):.2f} GB"
+
     def clear_history(self):
         if QMessageBox.question(
             self, "Onay", "Transfer geçmişi silinsin mi?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         ) == QMessageBox.StandardButton.Yes:
-            self.list_widget.clear()
+            self.table.setRowCount(0)
+            self.count_lbl.setText("0 kayıt")
+            self.clear_btn.setEnabled(False)
             self.history_cleared = True
             save_history([])
 
@@ -330,17 +471,17 @@ class TransferItem(QFrame):
 
     def set_state(self, state, message=""):
         self.state = state
-        icon = "📤" if self.is_sender else "📥"
+        direction = "Giden" if self.is_sender else "Gelen"
 
         states = {
-            "waiting": ("#f39c12", f"{icon} Onay bekleniyor... -> {self.target_name}"),
-            "zipping": ("#6c5ce7", f"{icon} Klasör sıkıştırılıyor... -> {self.target_name}"),
-            "transferring": ("#0984e3", f"{icon} Aktarılıyor... -> {self.target_name}"),
-            "completed": ("#2ecc71", f"{icon} Tamamlandı ✅"),
-            "cancelled": ("#f39c12", f"{icon} İptal Edildi ⚠️"),
-            "rejected": ("#e74c3c", f"{icon} Reddedildi ❌"),
-            "skipped": ("#636e72", f"{icon} Atlandı ⏭️"),
-            "error": ("#e74c3c", f"{icon} Hata: {message}"),
+            "waiting": ("#f39c12", f"{direction} • Onay bekleniyor... ({self.target_name})"),
+            "zipping": ("#6c5ce7", f"{direction} • Klasör sıkıştırılıyor... ({self.target_name})"),
+            "transferring": ("#0984e3", f"{direction} • Aktarılıyor... ({self.target_name})"),
+            "completed": ("#2ecc71", f"{direction} • Tamamlandı"),
+            "cancelled": ("#f39c12", f"{direction} • İptal Edildi"),
+            "rejected": ("#e74c3c", f"{direction} • Reddedildi"),
+            "skipped": ("#636e72", f"{direction} • Atlandı"),
+            "error": ("#e74c3c", f"{direction} • Hata: {message}"),
         }
 
         color, text = states.get(state, ("#636e72", state))
@@ -369,16 +510,16 @@ class TransferItem(QFrame):
         self.progress_bar.setValue(percent)
 
         if speed > 1024 * 1024:
-            self.speed_label.setText(f"⚡ {speed / (1024 * 1024):.2f} MB/s")
+            self.speed_label.setText(f"{speed / (1024 * 1024):.2f} MB/s")
         else:
-            self.speed_label.setText(f"⚡ {speed / 1024:.2f} KB/s")
+            self.speed_label.setText(f"{speed / 1024:.2f} KB/s")
 
         if speed > 0:
             remaining = (total - current) / speed
             mins, secs = divmod(int(remaining), 60)
-            self.eta_label.setText(f"⏱️ Kalan: {mins:02d}:{secs:02d}")
+            self.eta_label.setText(f"Kalan: {mins:02d}:{secs:02d}")
         else:
-            self.eta_label.setText("⏱️ Kalan: --")
+            self.eta_label.setText("Kalan: --")
 
 
 class BatchTransferThread(QThread):
@@ -474,7 +615,7 @@ class SettingsDialog(QDialog):
         layout.setContentsMargins(25, 22, 25, 20)
         layout.setSpacing(14)
 
-        title = QLabel(f"⚙️ Ağ Dosya Sistemi Ayarları ({APP_VERSION})")
+        title = QLabel(f"Ağ Dosya Sistemi Ayarları ({APP_VERSION})")
         title.setObjectName("TitleLabel")
         layout.addWidget(title)
 
@@ -485,7 +626,7 @@ class SettingsDialog(QDialog):
         n_layout.setContentsMargins(15, 12, 15, 12)
         n_layout.setSpacing(8)
 
-        lbl_name = QLabel("💻 Ağda Görünecek Cihaz Adı:")
+        lbl_name = QLabel("Ağda Görünecek Cihaz Adı:")
         lbl_name.setObjectName("SectionHeader")
         n_layout.addWidget(lbl_name)
 
@@ -509,7 +650,7 @@ class SettingsDialog(QDialog):
         b_layout.setContentsMargins(15, 12, 15, 12)
         b_layout.setSpacing(8)
 
-        lbl_sec = QLabel("📂 Varsayılan İndirme Klasörü:")
+        lbl_sec = QLabel("Varsayılan İndirme Klasörü:")
         lbl_sec.setObjectName("SectionHeader")
         b_layout.addWidget(lbl_sec)
 
@@ -533,7 +674,7 @@ class SettingsDialog(QDialog):
         t_layout.setContentsMargins(15, 12, 15, 12)
         t_layout.setSpacing(8)
 
-        lbl_trust = QLabel("⭐ Güvenilen Cihazlar (Otomatik Kabul):")
+        lbl_trust = QLabel("Güvenilen Cihazlar (Otomatik Kabul):")
         lbl_trust.setObjectName("SectionHeader")
         t_layout.addWidget(lbl_trust)
 
@@ -558,7 +699,7 @@ class SettingsDialog(QDialog):
         u_layout.setContentsMargins(15, 12, 15, 12)
         u_layout.setSpacing(8)
 
-        lbl_upd = QLabel("🔄 GitHub Güncelleme Kontrolü:")
+        lbl_upd = QLabel("GitHub Güncelleme Kontrolü:")
         lbl_upd.setObjectName("SectionHeader")
         u_layout.addWidget(lbl_upd)
 
@@ -612,7 +753,7 @@ class SettingsDialog(QDialog):
             self.trust_list.addItem(item)
         else:
             for dev_id, dev_name in trusted.items():
-                item = QListWidgetItem(f"⭐ {dev_name}  ({dev_id})")
+                item = QListWidgetItem(f"{dev_name} ({dev_id})")
                 item.setData(Qt.ItemDataRole.UserRole, dev_id)
                 self.trust_list.addItem(item)
 
@@ -663,14 +804,14 @@ class SettingsDialog(QDialog):
         if res.get("has_update"):
             latest = res["latest_version"]
             self._latest_release_url = res["url"]
-            self.upd_status_lbl.setText(f"🚀 Yeni sürüm mevcut: {APP_VERSION} → {latest}")
+            self.upd_status_lbl.setText(f"Yeni sürüm mevcut: {APP_VERSION} → {latest}")
             self.upd_status_lbl.setStyleSheet("color: #00b894; font-weight: bold; font-size: 12px;")
             self.upd_download_btn.show()
         elif res.get("note"):
-            self.upd_status_lbl.setText(f"ℹ️ {res['note']} ({APP_VERSION})")
+            self.upd_status_lbl.setText(f"{res['note']} ({APP_VERSION})")
             self.upd_status_lbl.setStyleSheet("color: #64748b; font-size: 12px;")
         else:
-            self.upd_status_lbl.setText(f"✅ Güncel sürümü kullanıyorsunuz ({APP_VERSION}).")
+            self.upd_status_lbl.setText(f"Güncel sürümü kullanıyorsunuz ({APP_VERSION}).")
             self.upd_status_lbl.setStyleSheet("color: #00b894; font-size: 12px;")
 
     def choose_path(self):
@@ -827,7 +968,7 @@ class AgDosyaSistemi(QMainWindow):
         side_layout = QVBoxLayout(sidebar)
         side_layout.setContentsMargins(15, 25, 15, 25)
 
-        side_layout.addWidget(QLabel("🌐 ÇEVRİMİÇİ CİHAZLAR"))
+        side_layout.addWidget(QLabel("ÇEVRİMİÇİ CİHAZLAR"))
         self.peer_list = QListWidget()
         self.peer_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.peer_list.customContextMenuRequested.connect(self.show_peer_context_menu)
@@ -864,7 +1005,7 @@ class AgDosyaSistemi(QMainWindow):
         ub_layout.setContentsMargins(10, 10, 10, 10)
         ub_layout.setSpacing(6)
 
-        ub_title = QLabel("🔔 Güncelleme Var!")
+        ub_title = QLabel("Güncelleme Mevcut")
         ub_title.setStyleSheet("font-weight: bold; color: #0984e3; font-size: 13px; border: none;")
         ub_layout.addWidget(ub_title)
 
@@ -896,7 +1037,7 @@ class AgDosyaSistemi(QMainWindow):
         side_layout.addWidget(self.update_banner)
         side_layout.addSpacing(8)
 
-        settings_side_btn = QPushButton("⚙️ AYARLAR")
+        settings_side_btn = QPushButton("AYARLAR")
         settings_side_btn.setObjectName("SecondaryBtn")
         settings_side_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         settings_side_btn.clicked.connect(self.show_settings)
@@ -927,7 +1068,7 @@ class AgDosyaSistemi(QMainWindow):
 
         # Download path quick info
         settings_row = QHBoxLayout()
-        settings_row.addWidget(QLabel("📂 <b>İndirme Konumu:</b>"))
+        settings_row.addWidget(QLabel("<b>İndirme Konumu:</b>"))
         self.path_label = QLabel(self.nm.download_path)
         self.path_label.setStyleSheet("background: #f1f2f6; padding: 8px; border-radius: 5px; color: #2d3436;")
         self.path_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -942,7 +1083,7 @@ class AgDosyaSistemi(QMainWindow):
         main_layout.addSpacing(20)
 
         # Transfer List
-        main_layout.addWidget(QLabel("🔄 AKTİF TRANSFERLER"))
+        main_layout.addWidget(QLabel("AKTİF TRANSFERLER"))
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setStyleSheet("QScrollArea { border: 2px solid #e9ecef; border-radius: 16px; }")
@@ -963,7 +1104,7 @@ class AgDosyaSistemi(QMainWindow):
         self.staged_box_layout = QVBoxLayout(self.staged_box)
         self.staged_box_layout.setSpacing(6)
         staged_header = QHBoxLayout()
-        self.staged_title = QLabel("📦 Gönderilmeye Hazır Öğeler (0)")
+        self.staged_title = QLabel("Gönderilmeye Hazır Öğeler (0)")
         self.staged_title.setStyleSheet("font-weight: bold; color: #0984e3; border: none;")
         staged_header.addWidget(self.staged_title)
         staged_header.addStretch()
@@ -978,7 +1119,7 @@ class AgDosyaSistemi(QMainWindow):
         self.staged_box.hide()
         self.transfer_layout.insertWidget(0, self.staged_box)
 
-        self.drop_hint = QPushButton("📂 Dosya veya Klasörleri Buraya Sürükle Bırak\nveya\nDosya Seçmek İçin Tıkla")
+        self.drop_hint = QPushButton("Dosya veya Klasörleri Buraya Sürükle Bırak\nveya\nDosya Seçmek İçin Tıkla")
         self.drop_hint.setCursor(Qt.CursorShape.PointingHandCursor)
         self.drop_hint.setMinimumHeight(180)
         self.drop_hint.setStyleSheet("""
@@ -1000,7 +1141,7 @@ class AgDosyaSistemi(QMainWindow):
 
         # Footer Actions
         footer = QHBoxLayout()
-        self.history_btn = QPushButton("📜 GEÇMİŞ")
+        self.history_btn = QPushButton("GEÇMİŞ")
         self.history_btn.setObjectName("SecondaryBtn")
         self.history_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.history_btn.clicked.connect(self.show_history)
@@ -1008,13 +1149,13 @@ class AgDosyaSistemi(QMainWindow):
 
         footer.addStretch()
 
-        self.clear_completed_btn = QPushButton("🧹 TEMİZLE")
+        self.clear_completed_btn = QPushButton("TEMİZLE")
         self.clear_completed_btn.setObjectName("SecondaryBtn")
         self.clear_completed_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.clear_completed_btn.clicked.connect(self.clear_completed_transfers)
         footer.addWidget(self.clear_completed_btn)
 
-        self.send_btn = QPushButton("🚀 DOSYA GÖNDER")
+        self.send_btn = QPushButton("DOSYA GÖNDER")
         self.send_btn.setObjectName("ActionBtn")
         self.send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.send_btn.clicked.connect(self.manual_send)
@@ -1059,7 +1200,7 @@ class AgDosyaSistemi(QMainWindow):
             return
         menu = QMenu(self)
         is_trusted = pid in self.trusted_devices
-        action_text = "Güvenden Çıkar" if is_trusted else "⭐ Güvenilir Cihaz Yap (Otomatik Kabul)"
+        action_text = "Güvenden Çıkar" if is_trusted else "Güvenilir Cihaz Yap (Otomatik Kabul)"
         act = menu.addAction(action_text)
         chosen = menu.exec(self.peer_list.mapToGlobal(pos))
         if chosen == act:
@@ -1141,16 +1282,16 @@ class AgDosyaSistemi(QMainWindow):
         total_size = sum(self._calc_path_size(p) for p in self.staged_paths)
         size_mb = total_size / (1024 * 1024)
         self.staged_title.setText(
-            f"📦 Gönderilmeye Hazır Öğeler ({len(self.staged_paths)} öğe • {size_mb:.2f} MB)"
+            f"Gönderilmeye Hazır Öğeler ({len(self.staged_paths)} öğe • {size_mb:.2f} MB)"
         )
 
         for p in self.staged_paths:
             row = QWidget()
             row_l = QHBoxLayout(row)
             row_l.setContentsMargins(4, 2, 4, 2)
-            icon = "📁" if os.path.isdir(p) else "📄"
             name = os.path.basename(os.path.normpath(p))
-            lbl = QLabel(f"{icon} {name}")
+            display = f"{name} (Klasör)" if os.path.isdir(p) else name
+            lbl = QLabel(display)
             lbl.setStyleSheet("color: #2d3436; font-size: 12px; border: none;")
             row_l.addWidget(lbl)
             row_l.addStretch()
@@ -1228,7 +1369,7 @@ class AgDosyaSistemi(QMainWindow):
         for path in paths:
             is_folder = os.path.isdir(path)
             display_name = os.path.basename(os.path.normpath(path))
-            label_name = f"📁 {display_name}" if is_folder else display_name
+            label_name = f"{display_name} (Klasör)" if is_folder else display_name
             size = self._calc_path_size(path)
             t_id = str(uuid.uuid4())[:8]
 
@@ -1280,9 +1421,8 @@ class AgDosyaSistemi(QMainWindow):
             self.empty_peer_label.hide()
             for pid, data in peers.items():
                 is_trusted = pid in self.trusted_devices
-                prefix = "⭐ " if is_trusted else ""
-                suffix = " (Güvenilir)" if is_trusted else ""
-                item = QListWidgetItem(f"{prefix}💻 {data['name']}{suffix}\n{data['ip']}")
+                suffix = " [Güvenilir]" if is_trusted else ""
+                item = QListWidgetItem(f"{data['name']}{suffix}\n{data['ip']}")
                 item.setData(Qt.ItemDataRole.UserRole, pid)
                 item.setSizeHint(QSize(0, 75))
                 self.peer_list.addItem(item)
@@ -1299,7 +1439,7 @@ class AgDosyaSistemi(QMainWindow):
     def on_batch_finished(self, results):
         completed_count = sum(1 for st in results.values() if st == "success")
         if completed_count > 0:
-            self.notify("✅ Transfer Tamamlandı", f"{completed_count} öğe başarıyla gönderildi.")
+            self.notify("Transfer Tamamlandı", f"{completed_count} öğe başarıyla gönderildi.")
 
     def transfer_done(self, t_id, status):
         if t_id in self.active_transfers_ui:
@@ -1356,8 +1496,8 @@ class AgDosyaSistemi(QMainWindow):
             if not is_trusted:
                 preview_lines = []
                 for f in files_info[:5]:
-                    icon = "📁" if f.get('is_folder') else "📄"
-                    preview_lines.append(f"{icon} {f.get('display_name', f['name'])}")
+                    tag = " (Klasör)" if f.get('is_folder') else ""
+                    preview_lines.append(f"• {f.get('display_name', f['name'])}{tag}")
                 if len(files_info) > 5:
                     preview_lines.append(f"... ve {len(files_info) - 5} öğe daha")
                 preview_html = "<br>".join(preview_lines)
@@ -1419,7 +1559,7 @@ class AgDosyaSistemi(QMainWindow):
                     'offset': offset
                 }
 
-                label_name = f"📁 {display_name}" if is_folder else display_name
+                label_name = f"{display_name} (Klasör)" if is_folder else display_name
                 item_ui = TransferItem(t_id, label_name, sender_name, file_size, False)
                 item_ui.set_state("transferring")
                 item_ui.cancel_btn.hide()
@@ -1444,7 +1584,7 @@ class AgDosyaSistemi(QMainWindow):
             ui = self.active_transfers_ui[t_id]
             self.transfer_done(t_id, status)
             if status == "completed":
-                self.notify("📥 Öğe Alındı", f"{ui.file_name} başarıyla indirildi.")
+                self.notify("Öğe Alındı", f"{ui.file_name} başarıyla indirildi.")
 
     def change_download_path(self):
         path = QFileDialog.getExistingDirectory(self, "İndirme Klasörünü Seç", self.nm.download_path)
