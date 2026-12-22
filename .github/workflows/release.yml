@@ -1,0 +1,98 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install pyinstaller PyQt6
+      - name: Build Windows EXE
+        working-directory: windows
+        run: pyinstaller --noconfirm --onefile --windowed --icon=icon.ico --add-data "icon.png;." --name "AgDosyaSistemi" main_gui.py
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgDosyaSistemi-Windows
+          path: windows/dist/AgDosyaSistemi.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install pyinstaller PyQt6
+      - name: Build Linux Binary
+        working-directory: linux
+        run: pyinstaller --noconfirm --onefile --windowed --add-data "icon.png:." --name "agdosyasistemi" main_gui.py
+      - name: Build .deb Package
+        working-directory: linux
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "$VERSION" ] || [ "$GITHUB_REF_NAME" = "main" ] || [ "$GITHUB_REF_NAME" = "master" ]; then
+            VERSION="2.0.1"
+          fi
+          PKG_DIR="pkg_deb"
+          rm -rf "$PKG_DIR"
+          mkdir -p "$PKG_DIR/DEBIAN"
+          mkdir -p "$PKG_DIR/usr/local/bin"
+          mkdir -p "$PKG_DIR/usr/share/applications"
+          mkdir -p "$PKG_DIR/usr/share/icons/hicolor/256x256/apps"
+          cp "dist/agdosyasistemi" "$PKG_DIR/usr/local/bin/agdosyasistemi"
+          chmod 755 "$PKG_DIR/usr/local/bin/agdosyasistemi"
+          cp "icon.png" "$PKG_DIR/usr/share/icons/hicolor/256x256/apps/agdosyasistemi.png"
+          cat > "$PKG_DIR/usr/share/applications/agdosyasistemi.desktop" << 'EOF'
+          [Desktop Entry]
+          Name=Ağ Dosya Sistemi
+          Comment=Yerel Ağda Hızlı Dosya ve Klasör Paylaşımı
+          Exec=/usr/local/bin/agdosyasistemi
+          Icon=agdosyasistemi
+          Terminal=false
+          Type=Application
+          Categories=Network;FileTransfer;Utility;
+          EOF
+          cat > "$PKG_DIR/DEBIAN/control" << EOF
+          Package: agdosyasistemi
+          Version: $VERSION
+          Section: net
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Ag Dosya Sistemi
+          Description: Yerel agdaki bilgisayarlar arasinda hizli dosya ve klasor paylasimi.
+          EOF
+          dpkg-deb --build "$PKG_DIR" "dist/agdosyasistemi_${VERSION}_amd64.deb"
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgDosyaSistemi-Linux
+          path: |
+            linux/dist/agdosyasistemi
+            linux/dist/*.deb
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            AgDosyaSistemi-Windows/AgDosyaSistemi.exe
+            AgDosyaSistemi-Linux/*
