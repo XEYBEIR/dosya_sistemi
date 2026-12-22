@@ -1,7 +1,7 @@
 @echo off
 pushd "%~dp0"
 echo ============================================
-echo   AG DOSYA SISTEMI v2.0.0 - WINDOWS DERLEME
+echo   AG DOSYA SISTEMI v2.0.1 - WINDOWS DERLEME
 echo ============================================
 echo.
 
@@ -30,7 +30,7 @@ if not defined ISCC_PATH if exist "C:\Program Files\Inno Setup 6\ISCC.exe" set "
 if defined ISCC_PATH (
     "%ISCC_PATH%" setup.iss
     echo.
-    echo BASARILI! Kurulum dosyasi: installer_output\AgDosyaSistemi_Kurulum_v2.0.0.exe
+    echo BASARILI! Kurulum dosyasi: installer_output\AgDosyaSistemi_Kurulum_v2.0.1.exe
 ) else (
     echo UYARI: Inno Setup 7 / 6 (ISCC.exe) bulunamadi.
     echo EXE dosyasi hazir: dist\AgDosyaSistemi.exe

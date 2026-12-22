@@ -1,7 +1,7 @@
-; Ağ Dosya Sistemi v2.0.0 - Inno Setup Kurulum Betiği
+; Ağ Dosya Sistemi v2.0.1 - Inno Setup Kurulum Betiği
 
 #define MyAppName "Ağ Dosya Sistemi"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.0.1"
 #define MyAppPublisher "Ağ Dosya Sistemi"
 #define MyAppExeName "AgDosyaSistemi.exe"
 
@@ -14,7 +14,7 @@ DefaultDirName={autopf}\AgDosyaSistemi
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=installer_output
-OutputBaseFilename=AgDosyaSistemi_Kurulum_v2.0.0
+OutputBaseFilename=AgDosyaSistemi_Kurulum_v2.0.1
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max
